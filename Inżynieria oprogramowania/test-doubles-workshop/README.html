@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Doubles Workshop – practical part</title>
+<style>
+  :root { --fg: #1f2933; --muted: #616e7c; --accent: #2563eb; --accent2: #0f766e; --line: #e4e7eb; --row: #f7f9fb; --code-bg: #0f172a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--fg); background: #f3f4f6; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 980px; margin: 32px auto; background: #fff; padding: 40px 56px 56px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); border-top: 6px solid var(--accent); }
+  h1 { font-size: 34px; line-height: 1.2; color: var(--accent); margin: 0 0 12px; }
+  h2 { font-size: 26px; color: var(--accent); margin: 36px 0 10px; padding-top: 8px; }
+  h3 { font-size: 20px; margin: 26px 0 8px; color: #1e3a8a; }
+  h4 { font-size: 17px; margin: 20px 0 6px; }
+  hr { border: none; border-top: 1px solid var(--line); margin: 32px 0 0; }
+  a { color: var(--accent); }
+  strong { color: #0b4f4a; }
+  code { font-family: "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace; font-size: .88em; background: #eef2f7; padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); color: #e2e8f0; padding: 14px 18px; border-radius: 8px; overflow-x: auto; font-size: 14px; line-height: 1.5; }
+  pre code { background: none; padding: 0; font-size: 1em; color: inherit; }
+  pre .c { color: #94a3b8; font-style: italic; } pre .k { color: #c084fc; } pre .s { color: #86efac; } pre .a { color: #fbbf24; }
+  .tablewrap { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; font-size: 15px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 12px; text-align: left; vertical-align: top; }
+  th { background: #eef2ff; color: #1e3a8a; }
+  td:first-child { white-space: nowrap; }
+  tbody tr:nth-child(even) { background: var(--row); }
+  blockquote { margin: 12px 0; padding: 10px 16px; border-left: 5px solid var(--accent2); background: #f0fdfa; }
+  li { margin: 3px 0; }
+  ul.checklist { list-style: none; padding-left: 4px; }
+  ul.checklist input { margin-right: 6px; transform: scale(1.15); }
+  nav.toc { background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 12px 20px; margin: 16px 0 8px; display: inline-block; }
+  nav.toc ol { margin: 6px 0 0; padding-left: 22px; }
+  nav.toc a { text-decoration: none; }
+  @media (max-width: 700px) { main { margin: 0; padding: 24px 18px; border-radius: 0; } }
+  @media print { body { background: #fff; } main { box-shadow: none; margin: 0; max-width: none; padding: 0; border: none; } pre { white-space: pre-wrap; } h2 { break-after: avoid; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1 id="top">Test Doubles Workshop – practical part</h1>
+<p>Last week every class we tested was self-contained. Real code isn't: it talks to databases, payment providers, e-mail servers and the clock. This week you learn to test such code <strong>in isolation</strong>, by replacing its dependencies with <strong>test doubles</strong>: stubs, spies, mocks and fakes. We use Java, JUnit and <strong>Mockito</strong>. Everything Java- and Mockito-specific you need is on this page.</p>
+<nav class="toc"><strong>Contents</strong><ol>
+<li><a href="#setup">Setup (do this BEFORE the workshop)</a></li>
+<li><a href="#commands">Useful commands</a></li>
+<li><a href="#layout">Project layout</a></li>
+<li><a href="#java">Java you'll meet this week</a></li>
+<li><a href="#doubles">Test doubles in one table</a></li>
+<li><a href="#mockito">Mockito cheat sheet</a></li>
+<li><a href="#exercises">Exercises</a></li>
+<li><a href="#early">Done early? Ideas</a></li>
+</ol></nav><hr>
+
+<h2 id="setup">1. Setup (do this BEFORE the workshop, ~5 minutes)</h2>
+<p>Same as last week: you only need a <strong>JDK 17 or newer</strong> (21 or 25 recommended). If last week's project worked, this one will too.</p>
+<div class="tablewrap"><table><thead><tr><th>OS</th><th>Easiest way to install</th></tr></thead><tbody>
+<tr><td>any</td><td>Installer from <a href="https://adoptium.net">https://adoptium.net</a> (Temurin JDK 21 or 25 – choose <strong>JDK</strong>, not JRE)</td></tr>
+<tr><td>macOS</td><td><code>brew install --cask temurin</code></td></tr>
+<tr><td>Windows</td><td><code>winget install EclipseAdoptium.Temurin.21.JDK</code></td></tr>
+<tr><td>Linux (Debian/Ubuntu)</td><td><code>sudo apt install openjdk-21-jdk</code></td></tr>
+</tbody></table></div>
+<p>Unzip the project, open a terminal <strong>in the unzipped folder</strong> (the one with this README.html) and run:</p>
+<div class="tablewrap"><table><thead><tr><th>macOS / Linux</th><th>Windows (cmd or PowerShell)</th></tr></thead><tbody><tr><td><code>./gradlew test</code></td><td><code>gradlew.bat test</code></td></tr></tbody></table></div>
+<p>The first run downloads Gradle, JUnit and Mockito (<strong>needs internet</strong>). You should see tests marked <code>PASSED</code> (two are <code>SKIPPED</code> on purpose) and finally <code>BUILD SUCCESSFUL</code>. <strong>If you get that far, you're ready.</strong></p>
+<h3>Troubleshooting</h3>
+<ul>
+<li><code>permission denied: ./gradlew</code> → run <code>chmod +x gradlew</code> once, or use <code>sh gradlew test</code>.</li>
+<li><code>JAVA_HOME is not set</code> / <code>java: command not found</code> → re-open the terminal after installing; on Windows re-run the installer and enable "Set JAVA_HOME".</li>
+<li><code>Unsupported class file major version</code> → your Java is older than 17.</li>
+<li>Behind a proxy? See <a href="https://docs.gradle.org/current/userguide/networking.html">Gradle networking docs</a>.</li>
+</ul>
+<p><strong>Editor:</strong> any editor works. With IntelliJ IDEA (File → Open → this folder) or VS Code + "Extension Pack for Java" you get click-to-run tests and auto-complete – very handy for Mockito's many static methods.</p>
+<hr>
+
+<h2 id="commands">2. Useful commands</h2>
+<pre><code>./gradlew test                                         <span class="c"># run all tests</span>
+./gradlew test --tests "*CheckoutServiceTest*"         <span class="c"># run one test class</span>
+./gradlew test --tests "*CheckoutServiceTest.successfulCheckoutChargesTheTotalOnce"   <span class="c"># one test</span></code></pre>
+<p>HTML report after every run: <code>build/reports/tests/test/index.html</code>.</p>
+<hr>
+
+<h2 id="layout">3. Project layout</h2>
+<pre><code>src/main/java/workshop/
+  examples/                 PasswordResetService + its dependencies (interfaces)  – no bugs
+  exercises/checkout/       Exercise 1: CheckoutService                           – contains bugs
+  exercises/loans/          Exercise 2: LoanReminderJob                           – contains bugs
+  exercises/currency/       Exercise 3: CurrencyConverter (legacy code)          – contains bugs
+src/test/java/workshop/
+  examples/                 Example1 (hand-written doubles), Example2 (Mockito), Example3 (structure &amp; smells)
+  exercises/...             your tests – a skeleton with one passing starter test each
+  support/MutableClock.java a fake clock you can move forward: clock.advance(Duration.ofMinutes(30))</code></pre>
+<p>Read the examples in order – they are written to be read, with comments explaining every step.</p>
+<hr>
+
+<h2 id="java">4. Java you'll meet this week</h2>
+<div class="tablewrap"><table><thead><tr><th>thing</th><th>what it means</th></tr></thead><tbody>
+<tr><td><code>interface Inventory { boolean reserve(String sku, int qty); }</code></td><td>A contract: a list of methods without code. Any class can <code>implements Inventory</code>. Our classes depend on interfaces, so a test can hand them a double.</td></tr>
+<tr><td><code>record OrderLine(String sku, int quantity, long unitPriceCents) {}</code></td><td>An immutable data class. <code>line.sku()</code> reads a field. <code>equals()</code> compares all fields, so <code>assertEquals(new Receipt(...), receipt)</code> works.</td></tr>
+<tr><td><code>Optional&lt;User&gt;</code></td><td>"A User or nothing". <code>Optional.of(user)</code>, <code>Optional.empty()</code>.</td></tr>
+<tr><td><code>List.of(a, b)</code></td><td>An immutable list. <code>List.of()</code> is empty.</td></tr>
+<tr><td><code>() -&gt; service.checkout(order, "card")</code></td><td>A lambda: code passed as a value (used by <code>assertThrows</code>).</td></tr>
+<tr><td><code>Clock</code>, <code>Instant</code>, <code>LocalDate</code>, <code>Duration</code>, <code>ZoneId</code></td><td><code>java.time</code>. An <code>Instant</code> is a point in time (UTC). A <code>LocalDate</code> is a calendar date: which date it is depends on the time zone. A <code>Clock</code> gives the current instant and a zone. <code>Clock.fixed(Instant.parse("2026-03-10T09:00:00Z"), ZoneId.of("Europe/Warsaw"))</code> is a clock that never moves.</td></tr>
+<tr><td><code>BigDecimal</code></td><td>Exact decimal numbers (for money). Create from a string: <code>new BigDecimal("4.2731")</code>. Compare with <code>assertEquals(new BigDecimal("427.31"), result)</code> – the scale matters: <code>427.31</code> ≠ <code>427.310</code>.</td></tr>
+<tr><td><code>long amountCents</code></td><td>Money as a whole number of cents: 25.00 = <code>2500</code>. Avoids floating-point errors.</td></tr>
+</tbody></table></div>
+<hr>
+
+<h2 id="doubles">5. Test doubles in one table</h2>
+<div class="tablewrap"><table><thead><tr><th>double</th><th>what it does</th><th>use it to…</th><th>example in this project</th></tr></thead><tbody>
+<tr><td><strong>dummy</strong></td><td>fills a parameter, never used</td><td>satisfy a constructor</td><td><code>DummyEmailSender</code> (Example 1)</td></tr>
+<tr><td><strong>stub</strong></td><td>returns canned answers</td><td><strong>control the inputs</strong> coming from a dependency</td><td><code>when(users.findByEmail(..)).thenReturn(..)</code>, <code>Clock.fixed(..)</code></td></tr>
+<tr><td><strong>spy</strong></td><td>records how it was called</td><td><strong>check outputs</strong> afterwards</td><td><code>SpyEmailSender</code> (Example 1)</td></tr>
+<tr><td><strong>mock</strong></td><td>knows which calls are expected, and fails otherwise</td><td><strong>check outputs</strong> (interactions)</td><td><code>verify(email).send(..)</code> (Example 2)</td></tr>
+<tr><td><strong>fake</strong></td><td>a working, simplified implementation</td><td>replace a heavy dependency with a light one</td><td><code>InMemoryResetTokenStore</code>, <code>MutableClock</code></td></tr>
+</tbody></table></div>
+<blockquote><strong>Rule of thumb:</strong> <em>stub queries, verify commands.</em> A call that <strong>returns data</strong> (<code>findByEmail</code>, <code>reserve</code>, <code>charge</code>'s result) is an input → stub it. A call that <strong>changes the world</strong> (<code>send</code>, <code>release</code>, <code>charge</code> itself) is an outcome → verify it, including when it must <strong>not</strong> happen.</blockquote>
+<hr>
+
+<h2 id="mockito">6. Mockito cheat sheet</h2>
+<pre><code><span class="a">@ExtendWith</span>(MockitoExtension.<span class="k">class</span>)          <span class="c">// on the test class: enables @Mock / @Captor, strict stubs</span>
+<span class="k">class</span> CheckoutServiceTest {
+    <span class="a">@Mock</span> Inventory inventory;                <span class="c">// a fresh mock for every test</span>
+    <span class="a">@Captor</span> ArgumentCaptor&lt;ResetToken&gt; captor;</code></pre>
+<div class="tablewrap"><table><thead><tr><th>I want to…</th><th>write</th></tr></thead><tbody>
+<tr><td>return a value</td><td><code>when(inventory.reserve("BOOK", 2)).thenReturn(true);</code></td></tr>
+<tr><td>return different values on consecutive calls</td><td><code>when(gen.newCode()).thenReturn("A", "B");</code></td></tr>
+<tr><td>throw from a method that returns a value</td><td><code>when(payments.charge("c", 2500)).thenThrow(new PaymentGatewayException("timeout"));</code></td></tr>
+<tr><td>throw, then return</td><td><code>when(..).thenThrow(new X()).thenReturn(PaymentResult.approved("tx"));</code></td></tr>
+<tr><td>throw from a <strong>void</strong> method</td><td><code>doThrow(new RuntimeException("down")).when(notifier).sendOrderConfirmation(any(), any(), anyLong());</code></td></tr>
+<tr><td>check a call happened (exactly once)</td><td><code>verify(inventory).release("BOOK", 2);</code></td></tr>
+<tr><td>check how many times</td><td><code>verify(payments, times(2)).charge("c", 2500);</code></td></tr>
+<tr><td>check it did NOT happen</td><td><code>verify(inventory, never()).release(anyString(), anyInt());</code></td></tr>
+<tr><td>check a mock was not used at all</td><td><code>verifyNoInteractions(payments, notifier);</code></td></tr>
+<tr><td>check the order of calls</td><td><code>InOrder o = inOrder(a, b); o.verify(a).x(); o.verify(b).y();</code></td></tr>
+<tr><td>inspect an argument</td><td><code>verify(tokens).save(captor.capture()); captor.getValue().expiresAt()</code></td></tr>
+<tr><td>match any value</td><td><code>any()</code>, <code>anyString()</code>, <code>anyInt()</code>, <code>anyLong()</code>. With matchers, <strong>all</strong> arguments must be matchers: <code>eq("x")</code> for exact ones.</td></tr>
+</tbody></table></div>
+<h4>What not stubbed methods return</h4>
+<p><code>null</code>, <code>0</code>, <code>false</code>, <code>Optional.empty()</code>, an empty list. A void method does nothing. For example, a <code>reserve(..)</code> you forgot to stub returns <code>false</code>, which means "out of stock"!</p>
+<h4>Errors you will probably meet</h4>
+<ul>
+<li><code>UnnecessaryStubbingException</code>: you stubbed something the code never called. Delete the stub, or ask yourself why the code didn't call it (maybe that's a bug).</li>
+<li><code>PotentialStubbingProblem</code>: the code called a stubbed method with <strong>different arguments</strong> than you stubbed. Check the arguments, which may be a bug.</li>
+<li><code>Wanted but not invoked</code> / <code>Argument(s) are different</code>: a <code>verify</code> failed. Mockito prints the calls that actually happened, so read them.</li>
+<li><code>TooManyActualInvocations</code>: the method was called more often than you verified.</li>
+</ul>
+<hr>
+
+<h2 id="exercises">7. Exercises</h2>
+<p>As last week: <strong>test against the specification below, not against the code</strong>. Each class contains planted bugs. A red test is a <strong>finding</strong>: check the spec again, then keep the test red.</p>
+
+<h3 id="ex1">Exercise 1: Checkout <small>(<code>exercises/checkout/CheckoutService</code>)</small></h3>
+<p><code>Receipt checkout(Order order, String cardToken)</code> processes an order. It uses four dependencies, passed to its constructor: <code>Inventory</code>, <code>PaymentGateway</code>, <code>Notifier</code> and <code>Clock</code>.</p>
+<ol>
+<li><strong>Empty order</strong> (no lines) → <code>IllegalArgumentException</code>. No dependency is used.</li>
+<li><strong>Reserve stock</strong> for each line, <strong>in the order of the lines</strong>: <code>inventory.reserve(sku, quantity)</code>.<br>
+If a reservation returns <code>false</code>, then:
+<ul><li>no further lines are reserved,</li>
+<li>the lines reserved <strong>so far</strong> are released (<code>inventory.release(sku, quantity)</code>). The line that failed was never reserved, so it is <strong>not</strong> released,</li>
+<li>nothing is charged and nothing is sent,</li>
+<li><code>CheckoutException</code> with reason <code>OUT_OF_STOCK</code> is thrown.</li></ul></li>
+<li><strong>Charge</strong> the order total (sum of <code>quantity × unitPriceCents</code>) with <code>payments.charge(cardToken, total)</code>.
+<ul><li>If the gateway <strong>throws</strong> <code>PaymentGatewayException</code> (not reachable, card not charged), try <strong>once more</strong>. That makes at most 2 attempts in total.</li>
+<li>If both attempts throw: release all reservations, send nothing, and throw <code>CheckoutException(PAYMENT_UNAVAILABLE)</code>.</li>
+<li>A <strong>declined</strong> result (on any attempt) is a final answer and is <strong>never retried</strong>. Release all reservations, send nothing, and throw <code>CheckoutException(PAYMENT_DECLINED)</code>.</li></ul></li>
+<li><strong>Approved:</strong> call <code>notifier.sendOrderConfirmation(customerEmail, orderId, total)</code> and return <code>Receipt(orderId, transactionId, total, paidAt)</code>, where <code>paidAt</code> is the current time <strong>from the clock</strong>. Reservations are kept.</li>
+<li>If the <strong>notifier throws</strong> any <code>RuntimeException</code>, the customer has still paid. Checkout succeeds anyway: it returns the receipt and keeps the reservations.</li>
+</ol>
+
+<h3 id="ex2">Exercise 2: Library reminders <small>(<code>exercises/loans/LoanReminderJob</code>)</small></h3>
+<p><code>RunSummary run()</code> is started once a day. It gets all unreturned loans from <code>loanRepository.findUnreturnedLoans()</code> and handles each loan:</p>
+<ul>
+<li><strong>"Today"</strong> is the current date <strong>in the time zone of the clock</strong> (the library's time zone).</li>
+<li>Due <strong>today or tomorrow</strong> → <code>notifier.sendReminder(memberEmail, bookTitle, dueDate)</code>.</li>
+<li>Due <strong>later</strong> than tomorrow → nothing.</li>
+<li>Due <strong>before today</strong> (overdue) → <code>notifier.sendOverdueNotice(memberEmail, bookTitle, daysOverdue, feeCents)</code>. <code>daysOverdue</code> is the number of days from the due date to today (due yesterday = 1). The fee is <strong>50 cents per day overdue, at most 1000 cents</strong>.</li>
+<li>If a notifier call <strong>throws</strong>, count a <strong>failure</strong> and <strong>continue</strong> with the remaining loans.</li>
+<li>The result is <code>RunSummary(remindersSent, overdueNoticesSent, failures)</code>. Only messages that were sent successfully count as sent.</li>
+</ul>
+
+<h3 id="ex3">Exercise 3 (stretch): Currency converter <small>(<code>exercises/currency/CurrencyConverter</code>)</small></h3>
+<p>Legacy code: it creates its own <code>HttpExchangeRateClient</code> (which needs a network that isn't there) and reads <code>System.currentTimeMillis()</code>. <strong>Step 1:</strong> try to test it as it is. <strong>Step 2:</strong> make it testable without changing its behaviour. Introduce an interface for the rate source and a <code>Clock</code>, pass both in through a new constructor, and keep a no-argument constructor for production. <strong>Step 3:</strong> test it against this spec:</p>
+<ul>
+<li><code>convert(amount, from, to)</code> returns <code>amount × rate</code>, rounded to 2 decimal places with <code>HALF_EVEN</code>. The rate is "how many <code>to</code> for one <code>from</code>".</li>
+<li>Negative amount → <code>IllegalArgumentException</code>. Same currency → the amount rounded to 2 places, and no rate is needed.</li>
+<li>Rates are <strong>cached per direction</strong>: EUR→PLN and PLN→EUR are two different rates. A cached rate <strong>younger than 60 minutes</strong> is reused. A rate that is 60 minutes old or older is expired and fetched again.</li>
+<li>If fetching fails and an <strong>expired</strong> rate for that direction is in the cache, the old rate is used, because an old rate is better than no conversion. If there is no rate at all, <code>RateUnavailableException</code> is thrown.</li>
+</ul>
+<hr>
+
+<h2 id="early">8. Done early? Ideas</h2>
+<ul>
+<li>Fix the bugs and make all your tests green. Did any test turn out to be wrong?</li>
+<li>Rewrite one of your Mockito tests with <strong>hand-written</strong> doubles (like Example 1). Which version is easier to read?</li>
+<li>Write a <strong>fake</strong> <code>Inventory</code> (a <code>Map&lt;String, Integer&gt;</code> of stock levels) and test checkout with it. Then the assertion becomes "stock is back to 5" instead of "<code>release</code> was called". What is better about it, and what is worse?</li>
+<li>Refactor <code>CheckoutService</code> internally (e.g. extract methods, reorder a harmless call). How many of your tests broke? Did any break although the behaviour didn't change?</li>
+<li>Think ahead to next week: your tests "know" that <code>charge()</code> throws <code>PaymentGatewayException</code> on a timeout. What if the real gateway does something else? Which test could tell you?</li>
+</ul>
+
+</main>
+</body>
+</html>
